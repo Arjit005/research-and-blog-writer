@@ -319,3 +319,20 @@ body {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* Editorial Typography & Micro-Interaction Polish */
+.font-editorial {
+  font-family: var(--font-editorial), Georgia, "Times New Roman", serif;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+button, [role="button"], a {
+  touch-action: manipulation;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

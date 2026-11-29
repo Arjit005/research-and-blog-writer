@@ -180,14 +180,9 @@ export function LandingPage({ onOpenAuth, onEnterGuest }: LandingPageProps) {
           className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12"
         >
           <div className="lg:col-span-6">
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
-              Autonomous 4-Agent Research Squad
-            </div>
-
-            <h1 className="text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
+            <h1 className="font-editorial text-4xl font-medium tracking-tight text-foreground sm:text-5xl lg:text-[3.5rem] lg:leading-[1.06]">
               Turn any technical question into a{" "}
-              <span className="bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500 dark:from-teal-300 dark:via-emerald-300 dark:to-amber-300 bg-clip-text text-transparent">
+              <span className="italic bg-gradient-to-r from-teal-600 via-emerald-500 to-amber-500 dark:from-teal-300 dark:via-emerald-300 dark:to-amber-300 bg-clip-text text-transparent">
                 publication-ready
               </span>{" "}
               brief.
@@ -248,16 +243,16 @@ export function LandingPage({ onOpenAuth, onEnterGuest }: LandingPageProps) {
             <div className="mb-2 text-xs font-mono font-semibold uppercase tracking-[0.2em] text-sky-300">
               The Architecture
             </div>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Four specialized agents. One cohesive desk.
+            <h2 className="font-editorial text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+              Four specialized minds. One cohesive desk.
             </h2>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Every article passes through a structured multi-agent pipeline so
+            <p className="mt-3 max-w-[65ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Every article passes through a structured four-step pipeline so
               claims are verified, diagrams are accurate, and prose is crisp.
             </p>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-5 md:grid-cols-2">
             {AGENTS.map((agent) => {
               const Icon = agent.icon;
               return (
@@ -265,25 +260,29 @@ export function LandingPage({ onOpenAuth, onEnterGuest }: LandingPageProps) {
                   key={agent.step}
                   tilt
                   bordered
-                  className="bg-surface/75 backdrop-blur-md"
+                  className="bg-surface/80 backdrop-blur-md"
                 >
                   <div className="flex items-center justify-between">
-                    <div
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl border ${agent.glow}`}
-                    >
-                      <Icon className={`h-5 w-5 ${agent.accent}`} />
+                    <div className="flex items-center gap-3">
+                      <div
+                        className={`flex h-10 w-10 items-center justify-center rounded-xl border ${agent.glow}`}
+                      >
+                        <Icon className={`h-5 w-5 ${agent.accent}`} />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-foreground">
+                          {agent.name}
+                        </h3>
+                        <div className={`text-xs font-medium ${agent.accent}`}>
+                          {agent.role}
+                        </div>
+                      </div>
                     </div>
-                    <span className="font-mono text-xs text-muted-foreground">
+                    <span className="font-mono text-sm font-semibold tabular-nums text-muted-foreground/70">
                       {agent.step}
                     </span>
                   </div>
-                  <h3 className="mt-5 text-lg font-semibold text-foreground">
-                    {agent.name}
-                  </h3>
-                  <div className={`text-xs font-medium ${agent.accent}`}>
-                    {agent.role}
-                  </div>
-                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                  <p className="mt-4 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
                     {agent.desc}
                   </p>
                 </PremiumCard>
@@ -350,7 +349,7 @@ export function LandingPage({ onOpenAuth, onEnterGuest }: LandingPageProps) {
 
         {/* Bottom CTA */}
         <section className="mt-20 text-center">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          <h2 className="font-editorial text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
             Ready to enter your Research Studio?
           </h2>
           <p className="mx-auto mt-2.5 max-w-md text-sm text-muted-foreground">
@@ -365,6 +364,25 @@ export function LandingPage({ onOpenAuth, onEnterGuest }: LandingPageProps) {
           </div>
         </section>
       </main>
+
+      {/* Minimal Editorial Footer */}
+      <footer className="relative z-10 border-t border-border/60 bg-background/70 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:px-6">
+          <div className="flex items-center gap-2 font-medium text-foreground">
+            <span>Research Studio</span>
+            <span className="text-border">·</span>
+            <span className="text-muted-foreground font-normal">Editorial Intelligence</span>
+          </div>
+          <div className="flex items-center gap-5">
+            <a href="#engine" className="transition hover:text-foreground">3D Engine</a>
+            <a href="#squad" className="transition hover:text-foreground">Specialists</a>
+            <a href="#workflow" className="transition hover:text-foreground">Workflow</a>
+            <button type="button" onClick={onOpenAuth} className="transition hover:text-foreground cursor-pointer">
+              Sign In
+            </button>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
