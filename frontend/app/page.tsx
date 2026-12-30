@@ -1041,9 +1041,9 @@ export default function Home() {
               <div className="p-4 bg-signal/10 border border-signal/20 rounded-2xl mb-4 text-signal animate-pulse">
                 <Cpu className="w-8 h-8" />
               </div>
-              <h3 className="text-base font-bold text-foreground mb-1">
+              <h2 className="text-base font-bold text-foreground mb-1">
                 AI Squad Pipeline in Progress
-              </h3>
+              </h2>
               <p className="text-xs text-muted-foreground max-w-md mb-5">
                 Researching <strong className="text-foreground">&ldquo;{activeTopic}&rdquo;</strong>. Watch real-time
                 agent telemetry and diagram synthesis in the Command Center.

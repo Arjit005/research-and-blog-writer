@@ -309,6 +309,47 @@ async def csrf_origin_guard(request: Request, call_next):
     return response
 
 
+# 3b. Security & Static Asset Caching Headers Middleware
+@app.middleware("http")
+async def security_and_cache_headers(request: Request, call_next):
+    """Attach baseline security headers and long-lived caching for hashed Next.js assets."""
+    response = await call_next(request)
+    path = request.url.path
+
+    # Long-lived immutable cache for Next.js content-hashed static bundles
+    if path.startswith("/_next/static/"):
+        response.headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
+
+    # Allow OAuth popups (e.g., Google Sign-In) to check window.closed without COOP errors
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+
+    if _IS_PRODUCTION:
+        response.headers.setdefault(
+            "Strict-Transport-Security",
+            "max-age=31536000; includeSubDomains",
+        )
+
+    # Baseline CSP tuned for Next.js static export, Google OAuth, and blob/data diagram previews
+    if "Content-Security-Policy" not in response.headers and not path.startswith("/api/"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: blob: https:; "
+            "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://*.onrender.com; "
+            "frame-src 'self' https://accounts.google.com; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'none'"
+        )
+
+    return response
+
+
 # 4. Mount API Routers
 app.include_router(auth.router)
 app.include_router(articles.router)
