@@ -360,3 +360,45 @@ def test_secret_safe_logging(caplog):
     assert secret_gemini not in all_logs
     assert "[REDACTED_API_KEY]" in all_logs
 
+
+def test_dead_models_skipped_within_same_run():
+    """Models returning config/auth/timeout errors are skipped on subsequent calls in the same run."""
+    mock_llm_1 = _mock_llm(side_effect=Exception("HTTP 404 model not found"))
+    mock_llm_2 = _mock_llm("ok from model 2")
+
+    with patch("llm_fallback.LLM", side_effect=lambda model, **kw: mock_llm_1 if model == "model-1" else mock_llm_2):
+        fb = FallbackLLM(MODEL_NAMES)
+        assert fb.call([{"role": "user", "content": "first"}], temperature=0.7) == "ok from model 2"
+        assert fb.call([{"role": "user", "content": "second"}], temperature=0.7) == "ok from model 2"
+
+    assert mock_llm_1.call.call_count == 1
+    assert mock_llm_2.call.call_count == 2
+
+
+def test_dead_models_cleared_when_all_marked_dead():
+    """If every candidate was marked dead, the skip set resets once instead of failing with zero calls."""
+    mock_llm_1 = _mock_llm(side_effect=[TimeoutError("timed out"), "recovered"])
+
+    with patch("llm_fallback.LLM", return_value=mock_llm_1):
+        fb = FallbackLLM(["model-1"])
+        with pytest.raises(RuntimeError):
+            fb.call([{"role": "user", "content": "first"}], temperature=0.7)
+        assert fb.call([{"role": "user", "content": "second"}], temperature=0.7) == "recovered"
+        assert mock_llm_1.call.call_count == 2
+
+
+def test_scoped_failover_callback_emits_events():
+    """scoped_failover_callback receives (failed_model, switched_to, error_type, error_message)."""
+    events = []
+    mock_llm_1 = _mock_llm(side_effect=TimeoutError("request timed out"))
+    mock_llm_2 = _mock_llm("fallback ok")
+
+    def cb(failed, switched, err_type, msg):
+        events.append((failed, switched, err_type))
+
+    with patch("llm_fallback.LLM", side_effect=lambda model, **kw: mock_llm_1 if model == "model-1" else mock_llm_2):
+        with llm_fallback.scoped_failover_callback(cb):
+            result = FallbackLLM(MODEL_NAMES).call([{"role": "user", "content": "hi"}], temperature=0.7)
+
+    assert result == "fallback ok"
+    assert events == [("model-1", "model-2", "timeout")]

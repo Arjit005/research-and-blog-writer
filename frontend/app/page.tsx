@@ -167,6 +167,7 @@ export default function Home() {
   const [streamingDraft, setStreamingDraft] = useState<string>("");
   const [runLogs, setRunLogs] = useState<SquadLog[]>([]);
   const [runStage, setRunStage] = useState(1);
+  const [runJobStatus, setRunJobStatus] = useState<"pending" | "running" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [activeTraceUrl, setActiveTraceUrl] = useState<string | null>(null);
@@ -314,6 +315,7 @@ export default function Home() {
     activeRunIdRef.current = activeRunId;
   }, [activeRunId]);
 
+
   const closeStream = useCallback(() => {
     if (sseClientRef.current) {
       sseClientRef.current.close();
@@ -457,6 +459,58 @@ export default function Home() {
     [handleRunCompleted, closeStream]
   );
 
+  useEffect(() => {
+    if (!activeRunId) {
+      setRunJobStatus(null);
+      return;
+    }
+    let cancelled = false;
+    const pollStatus = async () => {
+      try {
+        const status = await api.getRunStatus(activeRunId);
+        if (cancelled || activeRunIdRef.current !== activeRunId) return;
+        if (status.status === "pending" || status.status === "running") {
+          setRunJobStatus(status.status);
+          return;
+        }
+        if (status.status === "completed") {
+          await handleRunCompleted({
+            article_id: status.result_article_id ?? undefined,
+            trace_url: status.trace_url ?? undefined,
+          });
+          return;
+        }
+        if (status.status === "failed") {
+          setRunError(status.error_message || "Research run failed.");
+          setActiveRunId(null);
+          activeRunIdRef.current = null;
+          setRunJobStatus(null);
+          clearStoredRun();
+          closeStream();
+          return;
+        }
+        if (status.status === "cancelled") {
+          setRunError("Research run was cancelled.");
+          setActiveRunId(null);
+          activeRunIdRef.current = null;
+          setRunJobStatus(null);
+          clearStoredRun();
+          closeStream();
+        }
+      } catch {
+        // Transient polling failures are ignored; SSE remains primary.
+      }
+    };
+    void pollStatus();
+    const timer = setInterval(() => {
+      void pollStatus();
+    }, 10000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [activeRunId, handleRunCompleted, closeStream]);
+
   const attachToRun = useCallback(
     (runId: string, runTopic: string) => {
       closeStream();
@@ -468,6 +522,7 @@ export default function Home() {
       setSelectedArticle(null);
       selectedArticleRef.current = null;
       setRunStage(1);
+      setRunJobStatus("pending");
       setRunLogs([]);
       setActiveTraceUrl(null);
       setRunError(null);
@@ -477,6 +532,7 @@ export default function Home() {
         runId,
         (event) => {
           if (event.type === "step") {
+            setRunJobStatus("running");
             setRunLogs((prev) => [
               ...prev,
               {
@@ -520,6 +576,10 @@ export default function Home() {
               },
             ]);
           } else if (event.type === "status") {
+            const evStatus = (asString(event.data.status) || "").toLowerCase();
+            if (evStatus === "running" || evStatus === "pending") {
+              setRunJobStatus(evStatus);
+            }
             setRunLogs((prev) => [
               ...prev,
               {
@@ -1052,7 +1112,7 @@ export default function Home() {
               {/* Dynamic Stage Progress Bar */}
               <div className="w-full max-w-xs mb-4">
                 <div className="flex justify-between text-[11px] font-medium text-foreground mb-1.5">
-                  <span>{runStage === 1 ? "Researching sources" : runStage === 2 ? "Analysis and drafting" : runStage === 3 ? "Integrating research" : "Final editorial review"}</span>
+                  <span>{runJobStatus === "pending" && runLogs.length === 0 ? "Queued — waiting for worker…" : runStage === 1 ? "Researching sources" : runStage === 2 ? "Analysis and drafting" : runStage === 3 ? "Integrating research" : "Final editorial review"}</span>
                   <span className="font-mono text-signal font-bold">Stage {Math.min(runStage, 4)} of 4</span>
                 </div>
                 <div role="progressbar" aria-label="Research pipeline stage" aria-valuemin={1} aria-valuemax={4} aria-valuenow={Math.min(runStage, 4)} className="w-full h-2 bg-surface-raised rounded-full overflow-hidden border border-border/50">
@@ -1064,7 +1124,7 @@ export default function Home() {
               </div>
 
               <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
-                <span>Stage {runStage}/4 Active</span>
+                <span>{runJobStatus === "pending" && runLogs.length === 0 ? "Queued" : `Stage ${runStage}/4 Active`}</span>
                 <span>&bull;</span>
                 <span>{runLogs.length} events logged</span>
               </div>

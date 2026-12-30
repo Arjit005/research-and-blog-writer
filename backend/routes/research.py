@@ -355,11 +355,21 @@ def _execute_run_worker(
                     m = re.search(r"```mermaid\s*([\s\S]*?)```", content or "", re.IGNORECASE)
                     return content or "", (m.group(1).strip() if m else "")
 
+        run_timeout_seconds = max(
+            60.0,
+            float(os.getenv("RESEARCH_RUN_TIMEOUT_SECONDS", "360") or 360),
+        )
+        run_deadline = time.monotonic() + run_timeout_seconds
+
         def _raise_if_cancelled() -> None:
             if lease_lost.is_set():
                 raise InterruptedError("Research run lost its execution lease.")
             if _job_is_cancelled(run_id, cancel_event):
                 raise InterruptedError("Research run was cancelled by user.")
+            if time.monotonic() >= run_deadline:
+                raise TimeoutError(
+                    f"Research run exceeded maximum execution time ({int(run_timeout_seconds)}s)."
+                )
 
         stage_lock = threading.Lock()
         completed_tasks_count = db.get_job_task_completion_count(run_id)
@@ -473,7 +483,26 @@ def _execute_run_worker(
         u_beatapi = user_keys.get("beatapi_key") or os.getenv("BEATAPI_KEY") or os.getenv("BEAT_API_KEY")
         u_openrouter = user_keys.get("openrouter_api_key") or os.getenv("OPENROUTER_API_KEY")
 
-        from llm_fallback import scoped_llm_keys
+        from llm_fallback import scoped_llm_keys, scoped_failover_callback
+
+        def _on_llm_failover(
+            failed_model: str,
+            switched_to: Optional[str],
+            error_type: str,
+            error_message: str,
+        ) -> None:
+            if _job_is_cancelled(run_id, cancel_event):
+                return
+            action = f"switching to {switched_to}" if switched_to else "no fallback models remain"
+            raw_detail = f"Model {failed_model} failed ({error_type}); {action}."
+            try:
+                db.append_job_event(run_id, "step", {
+                    "detail": mask_pii_and_secrets(raw_detail)[:120],
+                    "agent": "LLM Router",
+                    "timestamp": time.time(),
+                })
+            except Exception:
+                logger.debug("Could not persist LLM failover event for run %s", run_id, exc_info=True)
         
         # Subscribe to crewai stream chunk events for Blog Writer to stream drafts in real time
         from crewai.events.event_bus import crewai_event_bus
@@ -502,7 +531,7 @@ def _execute_run_worker(
         crewai_event_bus.register_handler(LLMStreamChunkEvent, _on_llm_chunk)
 
         try:
-            with scoped_llm_keys(openrouter_key=u_openrouter, gemini_key=u_gemini, beatapi_key=u_beatapi):
+            with scoped_llm_keys(openrouter_key=u_openrouter, gemini_key=u_gemini, beatapi_key=u_beatapi), scoped_failover_callback(_on_llm_failover):
                 start_time = time.time()
                 _reset_llm_usage_stats()
                 crew_instance = ResearchAndBlogWriter()

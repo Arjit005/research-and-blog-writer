@@ -53,7 +53,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 # Configuration (all overridable through environment variables)
 # ---------------------------------------------------------------------------
-DEFAULT_CALL_TIMEOUT_SECONDS = 45.0
+DEFAULT_CALL_TIMEOUT_SECONDS = 25.0
 DEFAULT_BACKOFF_BASE_SECONDS = 0.5
 DEFAULT_BACKOFF_CAP_SECONDS = 4.0
 
@@ -138,6 +138,24 @@ def scoped_llm_keys(
 def has_llm_key() -> bool:
     """Return True when at least one supported LLM provider key is configured."""
     return bool(get_openrouter_key() or get_gemini_key() or get_beatapi_key())
+
+
+_FAILOVER_CALLBACK: contextvars.ContextVar[Optional[Any]] = contextvars.ContextVar(
+    "failover_callback", default=None
+)
+
+
+@contextmanager
+def scoped_failover_callback(callback: Optional[Any]) -> Iterator[None]:
+    """Attach a per-context callback notified when FallbackLLM switches models.
+
+    Signature: ``callback(failed_model, switched_to, error_type, error_message)``.
+    """
+    token = _FAILOVER_CALLBACK.set(callback)
+    try:
+        yield
+    finally:
+        _FAILOVER_CALLBACK.reset(token)
 
 
 # Curated list of high-capability free models on OpenRouter
@@ -233,13 +251,14 @@ def get_available_model_sequence() -> List[str]:
 
 class _RunStats:
     """Isolated stats bucket for a single research run."""
-    __slots__ = ("models_used", "failed_models", "fallback_events", "call_count", "_lock")
+    __slots__ = ("models_used", "failed_models", "fallback_events", "call_count", "dead_models", "_lock")
 
     def __init__(self) -> None:
         self.models_used: List[str] = []
         self.failed_models: List[str] = []
         self.fallback_events: List[Dict[str, Any]] = []
         self.call_count: int = 0
+        self.dead_models: set[str] = set()
         self._lock = threading.Lock()
 
     def snapshot(self) -> Dict[str, Any]:
@@ -318,6 +337,24 @@ def _track_fallback(failed_model: str, switched_to: str, error_type: str) -> Non
             "switched_to": switched_to,
             "error_type": error_type,
         })
+
+
+def _mark_model_dead(model_name: str) -> None:
+    s = _current_stats()
+    with s._lock:
+        s.dead_models.add(model_name)
+
+
+def _get_dead_models() -> set[str]:
+    s = _current_stats()
+    with s._lock:
+        return set(s.dead_models)
+
+
+def _clear_dead_models() -> None:
+    s = _current_stats()
+    with s._lock:
+        s.dead_models.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -601,9 +638,16 @@ class FallbackLLM(BaseLLM):
         return any(marker in text for marker in daily_markers)
 
     @staticmethod
-    def _next_attemptable(models: List[str], start_index: int, skip_openrouter: bool) -> Optional[str]:
+    def _next_attemptable(
+        models: List[str],
+        start_index: int,
+        skip_openrouter: bool,
+        dead_models: Optional[set[str]] = None,
+    ) -> Optional[str]:
         for candidate in models[start_index:]:
             if skip_openrouter and candidate.startswith("openrouter/"):
+                continue
+            if dead_models and candidate in dead_models:
                 continue
             return candidate
         return None
@@ -638,10 +682,19 @@ class FallbackLLM(BaseLLM):
         last_error: Optional[BaseException] = None
         skip_openrouter = False
         models = get_available_model_sequence() if self._uses_default_sequence else list(self.models)
+        dead_models = _get_dead_models()
+        # If every candidate was previously marked dead, clear the skip set once
+        # so a transient hiccup does not permanently disable the fallback chain.
+        if dead_models and all(m in dead_models for m in models):
+            _clear_dead_models()
+            dead_models = set()
         attempt_index = 0
+        failover_cb = _FAILOVER_CALLBACK.get()
 
         for index, model_name in enumerate(models):
             if skip_openrouter and model_name.startswith("openrouter/"):
+                continue
+            if model_name in dead_models:
                 continue
 
             attempt_index += 1
@@ -662,14 +715,22 @@ class FallbackLLM(BaseLLM):
                 )
                 if daily_quota:
                     skip_openrouter = True
+                if error_type in ("config", "auth", "timeout"):
+                    dead_models.add(model_name)
+                    _mark_model_dead(model_name)
 
-                next_model = self._next_attemptable(models, index + 1, skip_openrouter)
+                next_model = self._next_attemptable(models, index + 1, skip_openrouter, dead_models)
                 if next_model:
                     _track_fallback(model_name, next_model, error_type)
 
                 curr_provider = _provider_name_for_model(model_name)
                 next_provider = _provider_name_for_model(next_model) if next_model else "None"
                 safe_err_text = _sanitize_log_message(str(error))
+                if callable(failover_cb):
+                    try:
+                        failover_cb(model_name, next_model, error_type, safe_err_text[:160])
+                    except Exception:
+                        pass
 
                 if daily_quota:
                     logger.warning(
