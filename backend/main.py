@@ -174,7 +174,58 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             logger.error(f"Failed to recover interrupted research jobs: {e}")
 
-    yield
+    # 4. Optional embedded background worker so queued research jobs execute even
+    #    on single-service deployments (e.g., Render free tier or local dev without
+    #    a separate `python worker.py` process). Safe alongside external workers
+    #    because _execute_run_worker uses DB-backed claim leases.
+    embedded_worker_enabled = os.getenv("RESEARCH_EMBEDDED_WORKER", "true").strip().lower() in {
+        "1", "true", "yes", "on",
+    }
+    worker_stop_event: Optional[threading.Event] = None
+    worker_thread: Optional[threading.Thread] = None
+    if embedded_worker_enabled:
+        worker_stop_event = threading.Event()
+        poll_seconds = max(1.0, float(os.getenv("RESEARCH_WORKER_POLL_SECONDS", "2")))
+
+        def _embedded_worker_loop() -> None:
+            logger.info("Embedded research worker started (poll=%ss).", poll_seconds)
+            while not worker_stop_event.is_set():
+                try:
+                    pending_jobs = db.get_pending_research_jobs()
+                    if not pending_jobs:
+                        worker_stop_event.wait(poll_seconds)
+                        continue
+                    for job in pending_jobs:
+                        if worker_stop_event.is_set():
+                            break
+                        logger.info("Embedded worker claiming research job %s", job["run_id"])
+                        research._execute_run_worker(
+                            job["run_id"],
+                            job["topic"],
+                            job.get("user_id") or 0,
+                            job.get("tone"),
+                            job.get("audience"),
+                            job.get("target_length"),
+                        )
+                except Exception as exc:
+                    logger.error("Embedded worker loop error: %s", exc)
+                    worker_stop_event.wait(poll_seconds)
+            logger.info("Embedded research worker stopped.")
+
+        worker_thread = threading.Thread(
+            target=_embedded_worker_loop,
+            name="embedded-research-worker",
+            daemon=True,
+        )
+        worker_thread.start()
+
+    try:
+        yield
+    finally:
+        if worker_stop_event is not None:
+            worker_stop_event.set()
+        if worker_thread is not None:
+            worker_thread.join(timeout=2.0)
 
 
 # ---------------------------------------------------------------------------

@@ -20,6 +20,8 @@ services:
         value: production
       - key: RESEARCH_WORKER_MODE
         value: "true"
+      - key: RESEARCH_EMBEDDED_WORKER
+        value: "true"
       - key: AUTH_DEV_MODE
         value: "false"
 
