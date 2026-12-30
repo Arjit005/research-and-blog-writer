@@ -267,7 +267,7 @@ def _client_ip(request: Request) -> str:
     """Extract the real client IP, preferring X-Forwarded-For when behind a proxy."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     if request.client:
         return request.client.host
     return "unknown"

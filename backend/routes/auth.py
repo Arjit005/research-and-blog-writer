@@ -77,7 +77,7 @@ def _get_client_ip(request: Request) -> str:
     """Extract client IP respecting X-Forwarded-For proxies."""
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        return forwarded.split(",")[0].strip()
+        return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "127.0.0.1"
 
 
@@ -234,7 +234,7 @@ def _mask_key(key: Optional[str]) -> Optional[str]:
 def get_user_keys_endpoint(user: Dict[str, Any] = Depends(get_current_user)) -> UserKeysResponse:
     """Retrieve presence and masked values of user's personal LLM API keys."""
     user_id = user["id"]
-    keys = db.get_user_api_keys(user_id=user_id) if hasattr(db, "get_user_api_keys") else {}
+    keys = db.get_user_api_keys(user_id=user_id, include_env_fallback=False) if hasattr(db, "get_user_api_keys") else {}
     gemini_key = keys.get("gemini_api_key", "")
     beatapi_key = keys.get("beatapi_key", "")
     openrouter_key = keys.get("openrouter_api_key", "")

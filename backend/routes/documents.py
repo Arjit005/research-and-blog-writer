@@ -213,7 +213,7 @@ def export_document(
             )
     except RuntimeError as rerr:
         logger.error("Export verification failed for article %d (%s): %s", article_id, fmt, rerr)
-        raise HTTPException(status_code=500, detail=f"Export verification failed: {rerr}") from rerr
+        raise HTTPException(status_code=500, detail="Export verification failed.") from rerr
     except Exception as exc:
         logger.error("Export error for article %d (%s): %s", article_id, fmt, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail=f"Export generation failed: {exc}") from exc
+        raise HTTPException(status_code=500, detail="Export generation failed.") from exc

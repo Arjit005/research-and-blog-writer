@@ -97,6 +97,12 @@ class DistributedRateLimiter:
         with self._lock:
             bucket = self._store.get(ip)
             if bucket is None:
+                if len(self._store) >= 10000:
+                    stale = [k for k, v in self._store.items() if not v or v[-1] < cutoff]
+                    for k in stale:
+                        del self._store[k]
+                    if len(self._store) >= 10000:
+                        self._store.pop(next(iter(self._store)))
                 bucket = collections.deque()
                 self._store[ip] = bucket
             while bucket and bucket[0] < cutoff:

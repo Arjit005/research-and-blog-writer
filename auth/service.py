@@ -100,7 +100,7 @@ def request_otp(email: str, request_ip: Optional[str] = None) -> Tuple[bool, str
             db.save_security_event("AUTH_OTP_DISPATCHED", f"Email: {masked}")
         except RuntimeError as e:
             db.save_security_event("AUTH_OTP_DELIVERY_FAILED", f"Email: {masked} | Error: {e}")
-            return False, f"Could not send email: {e}", None
+            return False, "Unable to send verification email right now. Please try again later.", None
 
     return True, GENERIC_DISPATCH_MESSAGE, dev_code
 

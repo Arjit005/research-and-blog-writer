@@ -2480,13 +2480,68 @@ def delete_user_memory(key: str, user_id: Optional[int] = None, user_key: Option
             _exec(conn, is_tidb, "DELETE FROM user_memory WHERE user_key = ? AND memory_key = ?", (resolved_key, key))
 
 
-def get_user_api_keys(user_id: int) -> Dict[str, str]:
-    """Retrieve saved API keys for a user, falling back to server environment variables."""
+_CREDENTIAL_ENC_PREFIX = "enc:v1:"
+
+
+def _get_credential_fernet():
+    """Return a Fernet cipher derived from USER_KEYS_ENCRYPTION_KEY or SESSION_SECRET, or None."""
+    raw_secret = os.getenv("USER_KEYS_ENCRYPTION_KEY") or os.getenv("SESSION_SECRET") or ""
+    if not raw_secret:
+        return None
+    try:
+        import base64
+        import hashlib
+        from cryptography.fernet import Fernet
+
+        digest = hashlib.sha256(raw_secret.encode("utf-8")).digest()
+        return Fernet(base64.urlsafe_b64encode(digest))
+    except Exception:
+        return None
+
+
+def _encrypt_credential_value(value: str) -> str:
+    """Encrypt a user credential at rest when an encryption secret is configured."""
+    clean = (value or "").strip()
+    if not clean or clean.startswith(_CREDENTIAL_ENC_PREFIX):
+        return clean
+    cipher = _get_credential_fernet()
+    if cipher is None:
+        return clean
+    token = cipher.encrypt(clean.encode("utf-8")).decode("ascii")
+    return f"{_CREDENTIAL_ENC_PREFIX}{token}"
+
+
+def _decrypt_credential_value(value: str) -> str:
+    """Decrypt an enc:v1: credential value, passing legacy plaintext rows through unchanged."""
+    raw = value or ""
+    if not raw.startswith(_CREDENTIAL_ENC_PREFIX):
+        return raw
+    cipher = _get_credential_fernet()
+    if cipher is None:
+        logger.warning("Encrypted user API key present but USER_KEYS_ENCRYPTION_KEY/SESSION_SECRET is unset.")
+        return ""
+    try:
+        token = raw[len(_CREDENTIAL_ENC_PREFIX):].encode("ascii")
+        return cipher.decrypt(token).decode("utf-8")
+    except Exception:
+        logger.warning("Failed to decrypt stored user API key.")
+        return ""
+
+
+def get_user_api_keys(user_id: int, include_env_fallback: bool = True) -> Dict[str, str]:
+    """Retrieve saved API keys for a user, optionally falling back to server environment variables."""
     memories = get_user_memories(user_id=user_id)
+    gemini = _decrypt_credential_value(memories.get("api_key_gemini", ""))
+    beatapi = _decrypt_credential_value(memories.get("api_key_beatapi", ""))
+    openrouter = _decrypt_credential_value(memories.get("api_key_openrouter", ""))
+    if include_env_fallback:
+        gemini = gemini or os.getenv("GEMINI_API_KEY", "")
+        beatapi = beatapi or os.getenv("BEATAPI_KEY", "") or os.getenv("BEAT_API_KEY", "")
+        openrouter = openrouter or os.getenv("OPENROUTER_API_KEY", "") or os.getenv("OPEN_ROUTER_API_KEY", "")
     return {
-        "gemini_api_key": memories.get("api_key_gemini", "") or os.getenv("GEMINI_API_KEY", ""),
-        "beatapi_key": memories.get("api_key_beatapi", "") or os.getenv("BEATAPI_KEY", "") or os.getenv("BEAT_API_KEY", ""),
-        "openrouter_api_key": memories.get("api_key_openrouter", "") or os.getenv("OPENROUTER_API_KEY", "") or os.getenv("OPEN_ROUTER_API_KEY", ""),
+        "gemini_api_key": gemini,
+        "beatapi_key": beatapi,
+        "openrouter_api_key": openrouter,
     }
 
 
@@ -2496,13 +2551,13 @@ def save_user_api_keys(
     openrouter_key: Optional[str] = None,
     beatapi_key: Optional[str] = None,
 ):
-    """Save persistent API keys for a user in user_memory."""
+    """Save persistent API keys for a user in user_memory (encrypted at rest when secret is set)."""
     if gemini_key is not None and gemini_key.strip():
-        set_user_memory("api_key_gemini", gemini_key.strip(), memory_type="credential", user_id=user_id)
+        set_user_memory("api_key_gemini", _encrypt_credential_value(gemini_key), memory_type="credential", user_id=user_id)
     if beatapi_key is not None and beatapi_key.strip():
-        set_user_memory("api_key_beatapi", beatapi_key.strip(), memory_type="credential", user_id=user_id)
+        set_user_memory("api_key_beatapi", _encrypt_credential_value(beatapi_key), memory_type="credential", user_id=user_id)
     if openrouter_key is not None and openrouter_key.strip():
-        set_user_memory("api_key_openrouter", openrouter_key.strip(), memory_type="credential", user_id=user_id)
+        set_user_memory("api_key_openrouter", _encrypt_credential_value(openrouter_key), memory_type="credential", user_id=user_id)
 
 
 def get_chat_session(article_id: int, user_id: Optional[int] = None) -> Optional[Dict[str, Any]]:
