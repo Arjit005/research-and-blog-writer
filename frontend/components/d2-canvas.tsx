@@ -76,7 +76,7 @@ export function D2Canvas({
           center: true,
           pad: 12,
           themeID: 0,
-          noXMLTag: true,
+          noXMLTag: false,
         });
         if (disposed) return;
 
@@ -243,13 +243,19 @@ export function D2Canvas({
           </div>
         ) : svgUrl ? (
           <div
+            className="flex w-full min-h-[260px] items-center justify-center"
             style={{
               transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
               transformOrigin: "center center",
               transition: isDragging ? "none" : "transform 0.1s ease-out",
             }}
           >
-            <img src={svgUrl} alt={title} className="max-w-full max-h-[580px] h-auto object-contain" />
+            <img
+              src={svgUrl}
+              alt={title}
+              className="block w-full max-w-full max-h-[580px] h-auto object-contain"
+              onError={() => setError("Browser could not display the rendered D2 SVG. Click Source to inspect.")}
+            />
           </div>
         ) : (
           <div className="flex items-center gap-2 text-xs text-muted-foreground py-12">

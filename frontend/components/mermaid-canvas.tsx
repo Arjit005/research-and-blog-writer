@@ -453,7 +453,7 @@ export function MermaidCanvas({
               transformOrigin: "center center",
               transition: isDragging ? "none" : "transform 0.1s ease-out",
             }}
-            className="h-full w-full max-w-none transition-transform pointer-events-none"
+            className="flex h-full w-full items-center justify-center pointer-events-none transition-transform [&>svg]:max-w-full [&>svg]:max-h-[520px] [&>svg]:w-auto [&>svg]:h-auto [&>svg]:mx-auto"
             dangerouslySetInnerHTML={{ __html: svgContent }}
           />
         ) : (
