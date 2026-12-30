@@ -164,6 +164,8 @@ OPENROUTER_FREE_MODELS = [
     "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",             # Verified 200 OK, 550B flagship
     "openrouter/nvidia/nemotron-3.5-super-vl:free",                  # Verified 200 OK, 1M context
     "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", # Verified 200 OK, fast reasoning
+    "openrouter/recursive/flint-v1.1:free",                          # Verified 200 OK, 262k context
+    "openrouter/liquid/lfm-3-1.7b:free",                             # Verified 200 OK, 262k lightweight fallback
     "openrouter/google/gemma-4-31b-it:free",                         # Backup (occasional upstream 429)
 ]
 
@@ -171,9 +173,12 @@ OPENROUTER_FREE_MODELS = [
 # Model names match the LiteLLM / CrewAI identifier format: "gemini/<model-id>".
 # Ordered with verified active 2026 models first so the most capable available model is tried first.
 GEMINI_MODELS = [
-    "gemini/gemini-3.5-flash-lite",  # Verified 200 OK — ultra-fast, high quota primary
-    "gemini/gemini-3.5-flash",       # Backup (may hit 503 during peak demand)
-    "gemini/gemini-3.8-flash",       # Last-resort Gemini fallback
+    "gemini/gemini-3.5-flash-lite",     # Verified 200 OK — ultra-fast, high quota primary
+    "gemini/gemini-3.1-flash-lite",     # Verified 200 OK — high-quota lite fallback
+    "gemini/gemini-flash-lite-latest",  # Verified 200 OK — rolling flash-lite alias
+    "gemini/gemini-3-flash-preview",    # Verified 200 OK — full flash capability
+    "gemini/gemini-3.5-flash",          # Backup (may hit 503 during peak demand)
+    "gemini/gemini-3.8-flash",          # Last-resort Gemini fallback
 ]
 
 # BeatAPI free models (OpenAI-compatible endpoints at https://api.beatapi.io/v1)
