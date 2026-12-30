@@ -32,6 +32,7 @@ interface LeftSidebarProps {
   onSelectArticle: (id: number) => void;
   onDeleteArticle?: (id: number) => void;
   onOpenVisualLibrary?: () => void;
+  onNewTopic?: () => void;
   isCollapsed: boolean;
   onToggleCollapse: () => void;
 }
@@ -60,6 +61,7 @@ export function LeftSidebar({
   onSelectArticle,
   onDeleteArticle,
   onOpenVisualLibrary,
+  onNewTopic,
   isCollapsed,
   onToggleCollapse,
 }: LeftSidebarProps) {
@@ -120,9 +122,12 @@ export function LeftSidebar({
           <button
             type="button"
             onClick={() => {
-              const el = document.querySelector<HTMLInputElement>('input[aria-label="Research topic"]');
-              el?.focus();
-              el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              onNewTopic?.();
+              requestAnimationFrame(() => {
+                const el = document.querySelector<HTMLInputElement>('input[aria-label="Research topic"]');
+                el?.focus();
+                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+              });
             }}
             className="w-full py-2.5 px-3 bg-surface-raised hover:bg-surface border border-border hover:border-accent/50 rounded-xl text-xs font-medium text-foreground transition flex items-center justify-center gap-2 cursor-pointer"
           >

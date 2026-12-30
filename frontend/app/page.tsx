@@ -945,6 +945,13 @@ export default function Home() {
             selectedArticleId={selectedArticle?.id ?? null}
             onSelectArticle={(id) => void loadArticleDetail(id)}
             onDeleteArticle={handleDeleteArticle}
+            onNewTopic={() => {
+              setSelectedArticle(null);
+              selectedArticleRef.current = null;
+              setActiveCenterTab("reader");
+              setRunError(null);
+              setMobileDrawer("none");
+            }}
             onOpenVisualLibrary={() => {
               void loadVisuals(selectedArticle?.id);
               setActiveCenterTab("visuals");
