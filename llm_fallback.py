@@ -160,23 +160,20 @@ def scoped_failover_callback(callback: Optional[Any]) -> Iterator[None]:
 
 # Curated list of high-capability free models on OpenRouter
 OPENROUTER_FREE_MODELS = [
-    "openrouter/nvidia/nemotron-3.5-lightning:free",       # 1M context, fast & reliable
-    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",    # 550B flagship, deep writing & analysis
-    "openrouter/nvidia/nemotron-3.5-super-vl:free",         # 1M context, robust
-    "openrouter/dots-studio/dots-3-note-preview:free",      # 512k context, great synthesis
-    "openrouter/cohere/north-mini-code:free",               # 256k context, structured output
-    "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", # Fast reasoning
-    "openrouter/google/gemma-4-31b-it:free",                # 262k context, Google Gemma 4 31B
+    "openrouter/nvidia/nemotron-3.5-lightning:free",                 # Verified 200 OK, fast & reliable
+    "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",             # Verified 200 OK, 550B flagship
+    "openrouter/nvidia/nemotron-3.5-super-vl:free",                  # Verified 200 OK, 1M context
+    "openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free", # Verified 200 OK, fast reasoning
+    "openrouter/google/gemma-4-31b-it:free",                         # Backup (occasional upstream 429)
 ]
 
 # Verified Google Gemini models (1,500 requests/day free tier on Google AI Studio).
 # Model names match the LiteLLM / CrewAI identifier format: "gemini/<model-id>".
 # Ordered with verified active 2026 models first so the most capable available model is tried first.
 GEMINI_MODELS = [
-    "gemini/gemini-3.5-flash",       # Gemini 3.5 Flash — current primary fast flagship
-    "gemini/gemini-3.5-flash-lite",  # Gemini 3.5 Flash-Lite — ultra-fast, high quota
-    "gemini/gemini-3.8-flash",       # Gemini 3.8 Flash fallback
-    "gemini/gemini-2.5-flash",       # Gemini 2.5 Flash fallback
+    "gemini/gemini-3.5-flash-lite",  # Verified 200 OK — ultra-fast, high quota primary
+    "gemini/gemini-3.5-flash",       # Backup (may hit 503 during peak demand)
+    "gemini/gemini-3.8-flash",       # Last-resort Gemini fallback
 ]
 
 # BeatAPI free models (OpenAI-compatible endpoints at https://api.beatapi.io/v1)
