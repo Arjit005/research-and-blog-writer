@@ -6,7 +6,6 @@ import { PremiumHero } from "@/components/premium-hero";
 import { PremiumCard } from "@/components/premium-card";
 import { PremiumButton } from "@/components/premium-button";
 import {
-  Sparkles,
   Search,
   GitBranch,
   PenTool,

@@ -606,9 +606,25 @@ def _execute_run_worker(
         raw_content = str(result.raw) if hasattr(result, "raw") else str(result)
         raw_content = sanitize_article_content(raw_content)
 
+        try:
+            db.append_job_event(run_id, "status", {
+                "status": "running",
+                "stage": "Finalizing diagrams and saving article...",
+            })
+        except Exception:
+            logger.debug("Could not append finalizing status event for run %s", run_id, exc_info=True)
+
+        mermaid_retries_used = 0
+        MAX_MERMAID_LLM_RETRIES = 2
+
         def _retry_mermaid_block(diag_code: str, warnings: list[str]) -> str:
+            nonlocal mermaid_retries_used
+            _raise_if_cancelled()
+            if mermaid_retries_used >= MAX_MERMAID_LLM_RETRIES:
+                return diag_code
+            mermaid_retries_used += 1
             from llm_fallback import get_fallback_llm
-            llm = get_fallback_llm(temperature=0.2, max_tokens=1500)
+            llm = get_fallback_llm(temperature=0.2, max_tokens=1500, timeout=12.0)
             prompt = (
                 "Fix ONLY this Mermaid diagram based on these warnings:\n"
                 + "\n".join(f"- {w}" for w in warnings)
@@ -616,7 +632,12 @@ def _execute_run_worker(
                 "every classDef must include fill, stroke, and color. Return ONLY valid Mermaid code, no fences.\n\n"
                 + diag_code
             )
-            resp = llm.call([{"role": "user", "content": prompt}])
+            with scoped_llm_keys(
+                openrouter_key=u_openrouter,
+                gemini_key=u_gemini,
+                beatapi_key=u_beatapi,
+            ), scoped_failover_callback(_on_llm_failover):
+                resp = llm.call([{"role": "user", "content": prompt}])
             return str(resp).replace("```mermaid", "").replace("```", "").strip()
 
         raw_content = MERMAID_FENCE_PATTERN.sub(

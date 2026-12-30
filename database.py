@@ -3724,6 +3724,8 @@ def save_document_metadata(
 ) -> bool:
     """Upsert structured academic document metadata for an article."""
     layout_str = json.dumps(layout_settings) if layout_settings is not None else None
+    keywords_val = json.dumps(keywords) if isinstance(keywords, (list, tuple, dict)) else keywords
+    authors_val = json.dumps(authors) if isinstance(authors, (list, tuple, dict)) else authors
     legacy = _legacy_sql()
     with get_connection() as (conn, is_tidb):
         art_cur = _exec(
@@ -3771,8 +3773,8 @@ def save_document_metadata(
         _exec(
             conn, is_tidb, sql,
             (
-                article_id, user_id, title, abstract, keywords,
-                authors, institution, citation_style, version_tag, layout_str
+                article_id, user_id, title, abstract, keywords_val,
+                authors_val, institution, citation_style, version_tag, layout_str
             ),
         )
         return True
@@ -3791,11 +3793,13 @@ def get_document_metadata(article_id: int, user_id: int) -> Optional[Dict[str, A
         if not row:
             return None
         res = _row_to_dict(row)
-        if res.get("layout_settings"):
-            try:
-                res["layout_settings"] = json.loads(res["layout_settings"])
-            except Exception:
-                pass
+        for field in ("layout_settings", "keywords", "authors"):
+            val = res.get(field)
+            if isinstance(val, str) and val.startswith(("{", "[")):
+                try:
+                    res[field] = json.loads(val)
+                except Exception:
+                    pass
         return res
 
 
