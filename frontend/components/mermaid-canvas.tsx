@@ -221,7 +221,9 @@ export function MermaidCanvas({
       const svg = containerRef.current?.querySelector("svg");
       if (!svg) return;
       try {
-        const graph = (svg.querySelector("g.root") ?? svg.querySelector("g")) as SVGGElement | null;
+        // Only crop when Mermaid emits a dedicated g.root wrapper (flowcharts).
+        // Falling back to the first <g> crops sequenceDiagram/stateDiagram to a single actor box!
+        const graph = svg.querySelector("g.root") as SVGGElement | null;
         const bounds = graph?.getBBox();
         if (!bounds || bounds.width <= 0 || bounds.height <= 0) return;
         const pad = Math.max(24, Math.min(bounds.width, bounds.height) * 0.06);
