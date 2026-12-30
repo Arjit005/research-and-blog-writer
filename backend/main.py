@@ -391,7 +391,7 @@ async def security_and_cache_headers(request: Request, call_next):
             "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; "
             "font-src 'self' data: https://fonts.gstatic.com; "
             "img-src 'self' data: blob: https:; "
-            "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://*.onrender.com; "
+            "connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://securetoken.googleapis.com https://identitytoolkit.googleapis.com https://*.onrender.com; "
             "frame-src 'self' https://accounts.google.com; "
             "object-src 'none'; "
             "base-uri 'self'; "
